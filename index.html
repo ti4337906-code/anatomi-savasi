@@ -6,7 +6,7 @@
   <title>Anatomi Savaşı — Kadavra PvP</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     body {
@@ -180,7 +180,7 @@
         <!-- PANEL B: HOST LIVE PVP -->
         <div id="panelHost" class="hidden space-y-4">
           <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-slate-300 leading-relaxed">
-            <strong class="text-emerald-400">Ücretsiz Canlı PvP (PeerJS WebRTC):</strong> Sunucu veya hesap gerekmez. Oda kurduğunda oluşan 4 haneli kodu WhatsApp grubuna at, 1 veya 2 arkadaşın anında katılsın.
+            <strong class="text-emerald-400">Ücretsiz Canlı PvP (Mobil 4G &amp; Wi-Fi Uyumlu):</strong> Sunucu veya hesap gerekmez. Oda kur, çıkan 4 haneli kodu veya davet linkini WhatsApp grubuna at — 1 veya 2 arkadaşın anında bağlansın.
           </div>
 
           <div id="hostPreCreate" class="space-y-3">
@@ -212,9 +212,14 @@
                 <div class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">Oda Kodu</div>
                 <div id="hostRoomCodeDisplay" class="text-3xl font-mono font-black tracking-[0.2em] text-white">----</div>
               </div>
-              <button id="btnCopyRoomCode" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition shrink-0">
-                📋 Kodu Kopyala
-              </button>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                <button id="btnCopyRoomCode" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+                  📋 Kodu Kopyala
+                </button>
+                <button id="btnCopyInviteLink" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition">
+                  🔗 Davet Linki
+                </button>
+              </div>
             </div>
 
             <div>
@@ -742,6 +747,15 @@
         saveJson(STORAGE_MISSED, list.slice(0, 120));
       }
       updateMissedBadges();
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const odaParam = (params.get('oda') || '').trim().toUpperCase();
+        if (odaParam.length >= 4) {
+          switchLobbyTab('join');
+          document.getElementById('inputJoinCode').value = odaParam;
+          showToast(`Oda kodu (${odaParam}) dolduruldu — adını yazıp bağlan!`, 'info');
+        }
+      } catch (e) {}
     }
 
     function updateMissedBadges() {
@@ -812,12 +826,14 @@
     let selectedColor = 'blue';
     let net = {
       role: 'solo', // 'solo' | 'host' | 'guest'
-      peer: null,
+      client: null,
+      clientId: 'u_' + Math.random().toString(36).slice(2, 10),
       roomCode: null,
-      conns: {}, // peerId -> DataConnection (host)
-      hostConn: null, // DataConnection (guest)
+      topicBase: null,
       myPlayerId: 'p0',
-      lobbyPlayers: [] // [{ id, peerId, name, color }]
+      lobbyPlayers: [], // [{ id, clientId, name, color }]
+      joinRetryTimer: null,
+      joinedConfirmed: false
     };
 
     let game = null;
@@ -975,12 +991,15 @@
       if (game.log.length > 30) game.log.pop();
     }
 
+    function publishMqtt(subtopic, obj) {
+      if (net.client && net.client.connected && net.topicBase) {
+        net.client.publish(`${net.topicBase}/${subtopic}`, JSON.stringify(obj), { qos: 1 });
+      }
+    }
+
     function broadcastState() {
       if (net.role === 'host') {
-        const payload = { type: 'STATE', game };
-        Object.values(net.conns).forEach(conn => {
-          if (conn && conn.open) conn.send(payload);
-        });
+        publishMqtt('from-host', { type: 'STATE', game });
       }
       renderAll();
     }
@@ -1129,9 +1148,7 @@
 
     function handleTerritoryClick(playerId, territoryId) {
       if (net.role === 'guest') {
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'PICK', playerId, territoryId });
-        }
+        publishMqtt('to-host', { type: 'PICK', playerId, territoryId });
         return;
       }
 
@@ -1256,9 +1273,7 @@
     function submitAnswer(playerId, answerValue, forcedTimeMs = null) {
       if (net.role === 'guest') {
         const timeMs = forcedTimeMs !== null ? forcedTimeMs : Math.max(100, Date.now() - (game.activeQuestion ? game.activeQuestion.startTime : Date.now()));
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'ANSWER', playerId, answerValue, timeMs });
-        }
+        publishMqtt('to-host', { type: 'ANSWER', playerId, answerValue, timeMs });
         if (game && game.activeQuestion) {
           game.activeQuestion.answers[playerId] = { raw: answerValue, timeMs, pending: true };
           renderQuestionModal();
@@ -1860,24 +1875,33 @@
     }
 
     // =========================================================================
-    // 10. PEERJS MULTIPLAYER (FREE, ZERO-SETUP)
+    // 10. MQTT OVER WSS MULTIPLAYER (FREE, ZERO-SETUP, MOBILE 4G-PROOF)
     // =========================================================================
-    function generateRoomCode() {
+    const MQTT_BROKERS = {
+      E: 'wss://broker.emqx.io:8084/mqtt',
+      H: 'wss://broker.hivemq.com:8884/mqtt'
+    };
+
+    function generateRoomCode(prefix = 'E') {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let out = '';
-      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      let out = prefix;
+      for (let i = 0; i < 3; i++) out += chars[Math.floor(Math.random() * chars.length)];
       return out;
     }
 
     function cleanupPeer() {
-      if (net.peer) {
-        try { net.peer.destroy(); } catch (e) {}
-        net.peer = null;
+      if (net.joinRetryTimer) {
+        clearInterval(net.joinRetryTimer);
+        net.joinRetryTimer = null;
       }
-      net.conns = {};
-      net.hostConn = null;
+      if (net.client) {
+        try { net.client.end(true); } catch (e) {}
+        net.client = null;
+      }
       net.roomCode = null;
+      net.topicBase = null;
       net.lobbyPlayers = [];
+      net.joinedConfirmed = false;
       net.role = 'solo';
       document.getElementById('btnRoomBadge').classList.add('hidden');
       document.getElementById('btnRoomBadge').classList.remove('flex');
@@ -1898,94 +1922,109 @@
           </div>
         `;
       }).join('');
-
-      // Also broadcast lobby list to guests
-      Object.values(net.conns).forEach(conn => {
-        if (conn && conn.open) conn.send({ type: 'LOBBY', players: net.lobbyPlayers });
-      });
+      publishMqtt('from-host', { type: 'LOBBY', players: net.lobbyPlayers });
     }
 
-    function createHostRoom() {
-      if (typeof Peer === 'undefined') {
-        showToast('PeerJS yüklenemedi. İnternet bağlantını kontrol et veya Bot modunda oyna.', 'error');
+    function createHostRoom(brokerPrefix) {
+      brokerPrefix = (brokerPrefix === 'H') ? 'H' : 'E';
+      if (typeof mqtt === 'undefined') {
+        showToast('Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et.', 'error');
         return;
       }
       cleanupPeer();
-      const code = generateRoomCode();
+      const code = generateRoomCode(brokerPrefix);
+      const brokerUrl = MQTT_BROKERS[brokerPrefix] || MQTT_BROKERS.E;
       const myName = (document.getElementById('inputPlayerName').value || 'Kurucu').trim();
       const maxP = Number(document.getElementById('hostMaxPlayers').value) || 3;
 
       net.role = 'host';
       net.roomCode = code;
+      net.topicBase = 'anatomi-savasi-pvp/v2/' + code;
       net.myPlayerId = 'p0';
-      net.lobbyPlayers = [{ id: 'p0', peerId: 'host', name: myName, color: selectedColor }];
+      net.lobbyPlayers = [{ id: 'p0', clientId: net.clientId, name: myName, color: selectedColor }];
 
-      showToast('Oda oluşturuluyor...', 'info');
-      const peer = new Peer('anat-bvf-' + code);
-      net.peer = peer;
+      showToast(brokerPrefix === 'E' ? 'Canlı oda kuruluyor...' : 'Yedek sunucuda oda kuruluyor...', 'info');
 
-      peer.on('open', () => {
-        document.getElementById('hostPreCreate').classList.add('hidden');
-        document.getElementById('hostRoomBox').classList.remove('hidden');
-        document.getElementById('hostRoomCodeDisplay').textContent = code;
-        document.getElementById('roomCodeHeader').textContent = code;
-        document.getElementById('btnRoomBadge').classList.remove('hidden');
-        document.getElementById('btnRoomBadge').classList.add('flex');
-        renderHostLobbyList();
-        showToast(`Oda hazır! Kod: ${code}`, 'success');
+      let connectedOnce = false;
+      const client = mqtt.connect(brokerUrl, {
+        clientId: 'as_host_' + Math.random().toString(36).slice(2, 10),
+        clean: true,
+        connectTimeout: 5500,
+        reconnectPeriod: 2500
       });
+      net.client = client;
 
-      peer.on('connection', conn => {
-        conn.on('data', data => {
-          if (!data || !data.type) return;
-          if (data.type === 'JOIN') {
-            if (net.lobbyPlayers.length >= maxP || game) {
-              conn.send({ type: 'ERROR', message: 'Oda dolu veya maç başladı.' });
-              return;
-            }
-            const usedColors = net.lobbyPlayers.map(x => x.color);
-            const assignedColor = !usedColors.includes(data.color)
-              ? data.color
-              : (['blue', 'rose', 'emerald'].find(c => !usedColors.includes(c)) || 'rose');
-            const pid = 'p' + net.lobbyPlayers.length;
-            net.conns[conn.peer] = conn;
-            net.lobbyPlayers.push({ id: pid, peerId: conn.peer, name: data.name || 'Misafir', color: assignedColor });
-            conn.send({ type: 'WELCOME', playerId: pid, roomCode: code });
-            renderHostLobbyList();
-            showToast(`${data.name || 'Bir oyuncu'} odaya katıldı!`, 'success');
-          } else if (data.type === 'PICK') {
-            handleTerritoryClick(data.playerId, data.territoryId);
-          } else if (data.type === 'ANSWER') {
-            submitAnswer(data.playerId, data.answerValue, data.timeMs);
-          }
-        });
+      const failoverTimer = setTimeout(() => {
+        if (!connectedOnce && brokerPrefix === 'E' && net.client === client) {
+          createHostRoom('H');
+        }
+      }, 5800);
 
-        conn.on('close', () => {
-          const left = net.lobbyPlayers.find(p => p.peerId === conn.peer);
-          if (left && !game) {
-            net.lobbyPlayers = net.lobbyPlayers.filter(p => p.peerId !== conn.peer);
-            delete net.conns[conn.peer];
-            renderHostLobbyList();
-            showToast(`${left.name} odadan ayrıldı.`, 'warn');
-          } else if (left && game) {
-            const gp = game.players.find(p => p.id === left.id);
-            if (gp) {
-              gp.isBot = true;
-              addLog(`🤖 ${gp.name} bağlantısı koptu — yerine Bot devraldı.`);
-              broadcastState();
-            }
+      client.on('connect', () => {
+        connectedOnce = true;
+        clearTimeout(failoverTimer);
+        client.subscribe(net.topicBase + '/to-host', { qos: 1 }, err => {
+          if (err) {
+            showToast('Oda kanalı açılamadı.', 'error');
+            return;
           }
+          document.getElementById('hostPreCreate').classList.add('hidden');
+          document.getElementById('hostRoomBox').classList.remove('hidden');
+          document.getElementById('hostRoomCodeDisplay').textContent = code;
+          document.getElementById('roomCodeHeader').textContent = code;
+          document.getElementById('btnRoomBadge').classList.remove('hidden');
+          document.getElementById('btnRoomBadge').classList.add('flex');
+          renderHostLobbyList();
+          showToast(`Oda hazır! Kod: ${code}`, 'success');
         });
       });
 
-      peer.on('error', err => {
-        showToast('Bağlantı hatası: ' + (err.type || 'Sunucuya ulaşılamadı'), 'error');
+      client.on('message', (topic, payloadBuf) => {
+        let data = null;
+        try { data = JSON.parse(payloadBuf.toString()); } catch (e) { return; }
+        if (!data || !data.type) return;
+
+        if (data.type === 'JOIN') {
+          const existing = net.lobbyPlayers.find(p => p.clientId === data.clientId);
+          if (existing) {
+            publishMqtt('from-host', { type: 'WELCOME', targetClientId: data.clientId, playerId: existing.id, roomCode: code });
+            publishMqtt('from-host', { type: 'LOBBY', players: net.lobbyPlayers });
+            if (game) broadcastState();
+            return;
+          }
+          if (net.lobbyPlayers.length >= maxP || game) {
+            publishMqtt('from-host', { type: 'ERROR', targetClientId: data.clientId, message: 'Oda dolu veya maç zaten başladı.' });
+            return;
+          }
+          const usedColors = net.lobbyPlayers.map(x => x.color);
+          const assignedColor = !usedColors.includes(data.color)
+            ? data.color
+            : (['blue', 'rose', 'emerald'].find(c => !usedColors.includes(c)) || 'rose');
+          const pid = 'p' + net.lobbyPlayers.length;
+          net.lobbyPlayers.push({ id: pid, clientId: data.clientId, name: data.name || 'Misafir', color: assignedColor });
+          publishMqtt('from-host', { type: 'WELCOME', targetClientId: data.clientId, playerId: pid, roomCode: code });
+          renderHostLobbyList();
+          showToast(`${data.name || 'Bir oyuncu'} odaya katıldı!`, 'success');
+        } else if (data.type === 'PICK') {
+          handleTerritoryClick(data.playerId, data.territoryId);
+        } else if (data.type === 'ANSWER') {
+          submitAnswer(data.playerId, data.answerValue, data.timeMs);
+        }
+      });
+
+      client.on('error', () => {
+        if (!connectedOnce && brokerPrefix === 'E') {
+          clearTimeout(failoverTimer);
+          createHostRoom('H');
+        } else if (!connectedOnce) {
+          showToast('Sunucuya bağlanılamadı. İnternetini kontrol et.', 'error');
+        }
       });
     }
 
     function joinLiveRoom() {
-      if (typeof Peer === 'undefined') {
-        showToast('PeerJS yüklenemedi. İnternet bağlantını kontrol et.', 'error');
+      if (typeof mqtt === 'undefined') {
+        showToast('Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et.', 'error');
         return;
       }
       const code = (document.getElementById('inputJoinCode').value || '').trim().toUpperCase();
@@ -1995,63 +2034,92 @@
       }
       cleanupPeer();
       const myName = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim();
+      const brokerUrl = code.startsWith('H') ? MQTT_BROKERS.H : MQTT_BROKERS.E;
+
       net.role = 'guest';
       net.roomCode = code;
+      net.topicBase = 'anatomi-savasi-pvp/v2/' + code;
+      net.joinedConfirmed = false;
 
       const statusBox = document.getElementById('joinStatusBox');
       const statusText = document.getElementById('joinStatusText');
       statusBox.classList.remove('hidden');
+      document.getElementById('joinPlayerList').innerHTML = '';
       statusText.textContent = `${code} odasına bağlanılıyor...`;
 
-      const peer = new Peer();
-      net.peer = peer;
+      const client = mqtt.connect(brokerUrl, {
+        clientId: 'as_guest_' + Math.random().toString(36).slice(2, 10),
+        clean: true,
+        connectTimeout: 6000,
+        reconnectPeriod: 2500
+      });
+      net.client = client;
 
-      peer.on('open', () => {
-        const conn = peer.connect('anat-bvf-' + code, { reliable: true });
-        net.hostConn = conn;
-
-        conn.on('open', () => {
-          conn.send({ type: 'JOIN', name: myName, color: selectedColor });
-        });
-
-        conn.on('data', data => {
-          if (!data || !data.type) return;
-          if (data.type === 'WELCOME') {
-            net.myPlayerId = data.playerId;
-            statusText.textContent = `✅ ${code} odasına bağlandın! Kurucunun maçı başlatması bekleniyor...`;
-            document.getElementById('roomCodeHeader').textContent = code;
-            document.getElementById('btnRoomBadge').classList.remove('hidden');
-            document.getElementById('btnRoomBadge').classList.add('flex');
-          } else if (data.type === 'LOBBY') {
-            document.getElementById('joinPlayerList').innerHTML = data.players.map(p => {
-              const c = COLORS[p.color] || COLORS.blue;
-              return `<div class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center gap-2"><span class="w-2 h-2 rounded-full ${c.dot}"></span><span class="font-bold text-white">${escapeHtml(p.name)}</span></div>`;
-            }).join('');
-          } else if (data.type === 'STATE') {
-            const prevQ = game && game.activeQuestion ? game.activeQuestion.resolved : false;
-            game = data.game;
-            renderAll();
-            if (game.activeQuestion && game.activeQuestion.resolved && !prevQ) {
-              const myAns = game.activeQuestion.answers[net.myPlayerId];
-              if (myAns && !myAns.isCorrect) recordMissedCard(game.activeQuestion.cardId);
-              if (myAns && myAns.isCorrect) SFX.correct();
-              else if (myAns) SFX.wrong();
-            }
-          } else if (data.type === 'ERROR') {
-            showToast(data.message, 'error');
-            statusText.textContent = '❌ ' + data.message;
+      client.on('connect', () => {
+        client.subscribe(net.topicBase + '/from-host', { qos: 1 }, err => {
+          if (err) {
+            statusText.textContent = '❌ Oda kanalına bağlanılamadı.';
+            return;
           }
-        });
-
-        conn.on('close', () => {
-          showToast('Oda bağlantısı kapandı.', 'warn');
-          statusText.textContent = 'Bağlantı kesildi.';
+          let attempts = 0;
+          const sendJoin = () => {
+            if (net.joinedConfirmed || net.client !== client) {
+              clearInterval(net.joinRetryTimer);
+              return;
+            }
+            attempts += 1;
+            if (attempts > 5) {
+              clearInterval(net.joinRetryTimer);
+              statusText.textContent = '❌ Oda bulunamadı. Kodu ve kurucunun ekranının açık olduğunu kontrol et.';
+              showToast('Oda yanıt vermedi.', 'error');
+              return;
+            }
+            publishMqtt('to-host', { type: 'JOIN', clientId: net.clientId, name: myName, color: selectedColor });
+          };
+          sendJoin();
+          net.joinRetryTimer = setInterval(sendJoin, 1800);
         });
       });
 
-      peer.on('error', () => {
-        statusText.textContent = '❌ Oda bulunamadı veya ağ bağlantısı engellendi.';
-        showToast('Oda bulunamadı. Kodu kontrol et.', 'error');
+      client.on('message', (topic, payloadBuf) => {
+        let data = null;
+        try { data = JSON.parse(payloadBuf.toString()); } catch (e) { return; }
+        if (!data || !data.type) return;
+
+        if (data.type === 'WELCOME' && data.targetClientId === net.clientId) {
+          net.joinedConfirmed = true;
+          if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
+          net.myPlayerId = data.playerId;
+          statusText.textContent = `✅ ${code} odasına bağlandın! Kurucunun maçı başlatması bekleniyor...`;
+          document.getElementById('roomCodeHeader').textContent = code;
+          document.getElementById('btnRoomBadge').classList.remove('hidden');
+          document.getElementById('btnRoomBadge').classList.add('flex');
+          showToast('Odaya bağlandın!', 'success');
+        } else if (data.type === 'LOBBY') {
+          document.getElementById('joinPlayerList').innerHTML = data.players.map(p => {
+            const c = COLORS[p.color] || COLORS.blue;
+            return `<div class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center gap-2"><span class="w-2 h-2 rounded-full ${c.dot}"></span><span class="font-bold text-white">${escapeHtml(p.name)}</span></div>`;
+          }).join('');
+        } else if (data.type === 'STATE') {
+          if (!net.joinedConfirmed) return;
+          const prevQ = game && game.activeQuestion ? game.activeQuestion.resolved : false;
+          game = data.game;
+          renderAll();
+          if (game.activeQuestion && game.activeQuestion.resolved && !prevQ) {
+            const myAns = game.activeQuestion.answers[net.myPlayerId];
+            if (myAns && !myAns.isCorrect) recordMissedCard(game.activeQuestion.cardId);
+            if (myAns && myAns.isCorrect) SFX.correct();
+            else if (myAns) SFX.wrong();
+          }
+        } else if (data.type === 'ERROR' && data.targetClientId === net.clientId) {
+          if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
+          showToast(data.message, 'error');
+          statusText.textContent = '❌ ' + data.message;
+        }
+      });
+
+      client.on('error', () => {
+        statusText.textContent = '❌ Bağlantı hatası. İnternetini kontrol edip tekrar dene.';
       });
     }
 
@@ -2204,7 +2272,7 @@
 
       // Solo & Multiplayer buttons
       document.getElementById('btnStartSolo').addEventListener('click', startSoloGame);
-      document.getElementById('btnCreateRoom').addEventListener('click', createHostRoom);
+      document.getElementById('btnCreateRoom').addEventListener('click', () => createHostRoom('E'));
       document.getElementById('btnHostStartMatch').addEventListener('click', startHostMatch);
       document.getElementById('btnHostCloseRoom').addEventListener('click', () => {
         cleanupPeer();
@@ -2213,6 +2281,15 @@
       });
       document.getElementById('btnCopyRoomCode').addEventListener('click', () => {
         if (net.roomCode) copyText(net.roomCode);
+      });
+      document.getElementById('btnCopyInviteLink').addEventListener('click', () => {
+        if (net.roomCode) {
+          const base = window.location.origin && window.location.origin !== 'null'
+            ? (window.location.origin + window.location.pathname)
+            : '';
+          const invite = base ? `${base}?oda=${net.roomCode}` : net.roomCode;
+          copyText(invite);
+        }
       });
       document.getElementById('btnRoomBadge').addEventListener('click', () => {
         if (net.roomCode) copyText(net.roomCode);
