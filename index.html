@@ -991,15 +991,20 @@
       if (game.log.length > 30) game.log.pop();
     }
 
-    function publishMqtt(subtopic, obj) {
+    function publishMqtt(subtopic, obj, retain = false) {
       if (net.client && net.client.connected && net.topicBase) {
-        net.client.publish(`${net.topicBase}/${subtopic}`, JSON.stringify(obj), { qos: 1 });
+        net.client.publish(`${net.topicBase}/${subtopic}`, JSON.stringify(obj), { qos: 1, retain });
       }
     }
 
     function broadcastState() {
       if (net.role === 'host') {
-        publishMqtt('from-host', { type: 'STATE', game });
+        publishMqtt('room', {
+          type: 'ROOM_SYNC',
+          roomCode: net.roomCode,
+          players: net.lobbyPlayers,
+          game
+        }, true);
       }
       renderAll();
     }
@@ -1875,17 +1880,14 @@
     }
 
     // =========================================================================
-    // 10. MQTT OVER WSS MULTIPLAYER (FREE, ZERO-SETUP, MOBILE 4G-PROOF)
+    // 10. MQTT OVER WSS MULTIPLAYER (HIVEMQ + RETAINED STATE — MOBILE-PROOF)
     // =========================================================================
-    const MQTT_BROKERS = {
-      E: 'wss://broker.emqx.io:8084/mqtt',
-      H: 'wss://broker.hivemq.com:8884/mqtt'
-    };
+    const HIVEMQ_WSS = 'wss://broker.hivemq.com:8884/mqtt';
 
-    function generateRoomCode(prefix = 'E') {
+    function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let out = prefix;
-      for (let i = 0; i < 3; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
       return out;
     }
 
@@ -1922,48 +1924,42 @@
           </div>
         `;
       }).join('');
-      publishMqtt('from-host', { type: 'LOBBY', players: net.lobbyPlayers });
+      publishMqtt('room', {
+        type: 'ROOM_SYNC',
+        roomCode: net.roomCode,
+        players: net.lobbyPlayers,
+        game: game || null
+      }, true);
     }
 
-    function createHostRoom(brokerPrefix) {
-      brokerPrefix = (brokerPrefix === 'H') ? 'H' : 'E';
+    function createHostRoom() {
       if (typeof mqtt === 'undefined') {
         showToast('Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et.', 'error');
         return;
       }
       cleanupPeer();
-      const code = generateRoomCode(brokerPrefix);
-      const brokerUrl = MQTT_BROKERS[brokerPrefix] || MQTT_BROKERS.E;
+      const code = generateRoomCode();
       const myName = (document.getElementById('inputPlayerName').value || 'Kurucu').trim();
       const maxP = Number(document.getElementById('hostMaxPlayers').value) || 3;
 
       net.role = 'host';
       net.roomCode = code;
-      net.topicBase = 'anatomi-savasi-pvp/v2/' + code;
+      net.topicBase = 'anatomi-savasi-pvp/v3/' + code;
       net.myPlayerId = 'p0';
       net.lobbyPlayers = [{ id: 'p0', clientId: net.clientId, name: myName, color: selectedColor }];
 
-      showToast(brokerPrefix === 'E' ? 'Canlı oda kuruluyor...' : 'Yedek sunucuda oda kuruluyor...', 'info');
+      showToast('Canlı oda kuruluyor...', 'info');
 
-      let connectedOnce = false;
-      const client = mqtt.connect(brokerUrl, {
-        clientId: 'as_host_' + Math.random().toString(36).slice(2, 10),
+      const client = mqtt.connect(HIVEMQ_WSS, {
+        clientId: 'as_h_' + Math.random().toString(36).slice(2, 10),
         clean: true,
-        connectTimeout: 5500,
-        reconnectPeriod: 2500
+        connectTimeout: 7000,
+        reconnectPeriod: 2000
       });
       net.client = client;
 
-      const failoverTimer = setTimeout(() => {
-        if (!connectedOnce && brokerPrefix === 'E' && net.client === client) {
-          createHostRoom('H');
-        }
-      }, 5800);
-
       client.on('connect', () => {
-        connectedOnce = true;
-        clearTimeout(failoverTimer);
-        client.subscribe(net.topicBase + '/to-host', { qos: 1 }, err => {
+        client.subscribe([net.topicBase + '/to-host', net.topicBase + '/join/+'], { qos: 1 }, err => {
           if (err) {
             showToast('Oda kanalı açılamadı.', 'error');
             return;
@@ -1980,20 +1976,20 @@
       });
 
       client.on('message', (topic, payloadBuf) => {
+        const raw = payloadBuf.toString();
+        if (!raw) return;
         let data = null;
-        try { data = JSON.parse(payloadBuf.toString()); } catch (e) { return; }
+        try { data = JSON.parse(raw); } catch (e) { return; }
         if (!data || !data.type) return;
 
         if (data.type === 'JOIN') {
           const existing = net.lobbyPlayers.find(p => p.clientId === data.clientId);
           if (existing) {
-            publishMqtt('from-host', { type: 'WELCOME', targetClientId: data.clientId, playerId: existing.id, roomCode: code });
-            publishMqtt('from-host', { type: 'LOBBY', players: net.lobbyPlayers });
-            if (game) broadcastState();
+            renderHostLobbyList();
             return;
           }
           if (net.lobbyPlayers.length >= maxP || game) {
-            publishMqtt('from-host', { type: 'ERROR', targetClientId: data.clientId, message: 'Oda dolu veya maç zaten başladı.' });
+            publishMqtt('err/' + data.clientId, { type: 'ERROR', message: 'Oda dolu veya maç zaten başladı.' }, false);
             return;
           }
           const usedColors = net.lobbyPlayers.map(x => x.color);
@@ -2002,7 +1998,6 @@
             : (['blue', 'rose', 'emerald'].find(c => !usedColors.includes(c)) || 'rose');
           const pid = 'p' + net.lobbyPlayers.length;
           net.lobbyPlayers.push({ id: pid, clientId: data.clientId, name: data.name || 'Misafir', color: assignedColor });
-          publishMqtt('from-host', { type: 'WELCOME', targetClientId: data.clientId, playerId: pid, roomCode: code });
           renderHostLobbyList();
           showToast(`${data.name || 'Bir oyuncu'} odaya katıldı!`, 'success');
         } else if (data.type === 'PICK') {
@@ -2013,12 +2008,7 @@
       });
 
       client.on('error', () => {
-        if (!connectedOnce && brokerPrefix === 'E') {
-          clearTimeout(failoverTimer);
-          createHostRoom('H');
-        } else if (!connectedOnce) {
-          showToast('Sunucuya bağlanılamadı. İnternetini kontrol et.', 'error');
-        }
+        showToast('Sunucu bağlantısı geçici olarak kesildi, yeniden deneniyor...', 'warn');
       });
     }
 
@@ -2034,11 +2024,10 @@
       }
       cleanupPeer();
       const myName = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim();
-      const brokerUrl = code.startsWith('H') ? MQTT_BROKERS.H : MQTT_BROKERS.E;
 
       net.role = 'guest';
       net.roomCode = code;
-      net.topicBase = 'anatomi-savasi-pvp/v2/' + code;
+      net.topicBase = 'anatomi-savasi-pvp/v3/' + code;
       net.joinedConfirmed = false;
 
       const statusBox = document.getElementById('joinStatusBox');
@@ -2047,71 +2036,88 @@
       document.getElementById('joinPlayerList').innerHTML = '';
       statusText.textContent = `${code} odasına bağlanılıyor...`;
 
-      const client = mqtt.connect(brokerUrl, {
-        clientId: 'as_guest_' + Math.random().toString(36).slice(2, 10),
+      let roomSeen = false;
+      const client = mqtt.connect(HIVEMQ_WSS, {
+        clientId: 'as_g_' + Math.random().toString(36).slice(2, 10),
         clean: true,
-        connectTimeout: 6000,
-        reconnectPeriod: 2500
+        connectTimeout: 7000,
+        reconnectPeriod: 2000
       });
       net.client = client;
 
       client.on('connect', () => {
-        client.subscribe(net.topicBase + '/from-host', { qos: 1 }, err => {
+        client.subscribe([net.topicBase + '/room', net.topicBase + '/err/' + net.clientId], { qos: 1 }, err => {
           if (err) {
             statusText.textContent = '❌ Oda kanalına bağlanılamadı.';
             return;
           }
-          let attempts = 0;
-          const sendJoin = () => {
+          // Publish RETAINED join request so even if Host is in WhatsApp, Host gets it on return
+          publishMqtt('join/' + net.clientId, {
+            type: 'JOIN',
+            clientId: net.clientId,
+            name: myName,
+            color: selectedColor
+          }, true);
+
+          let ticks = 0;
+          net.joinRetryTimer = setInterval(() => {
             if (net.joinedConfirmed || net.client !== client) {
               clearInterval(net.joinRetryTimer);
               return;
             }
-            attempts += 1;
-            if (attempts > 5) {
+            ticks += 1;
+            if (!roomSeen && ticks >= 4) {
               clearInterval(net.joinRetryTimer);
-              statusText.textContent = '❌ Oda bulunamadı. Kodu ve kurucunun ekranının açık olduğunu kontrol et.';
-              showToast('Oda yanıt vermedi.', 'error');
-              return;
+              statusText.textContent = '❌ Bu kodla açık bir oda bulunamadı. Kodu kontrol et.';
+              showToast('Oda bulunamadı.', 'error');
+            } else if (roomSeen && ticks >= 12) {
+              statusText.textContent = '⏳ Oda bulundu! Kurucunun oyun ekranına dönmesi bekleniyor...';
             }
-            publishMqtt('to-host', { type: 'JOIN', clientId: net.clientId, name: myName, color: selectedColor });
-          };
-          sendJoin();
-          net.joinRetryTimer = setInterval(sendJoin, 1800);
+          }, 2000);
         });
       });
 
       client.on('message', (topic, payloadBuf) => {
+        const raw = payloadBuf.toString();
+        if (!raw) return;
         let data = null;
-        try { data = JSON.parse(payloadBuf.toString()); } catch (e) { return; }
+        try { data = JSON.parse(raw); } catch (e) { return; }
         if (!data || !data.type) return;
 
-        if (data.type === 'WELCOME' && data.targetClientId === net.clientId) {
-          net.joinedConfirmed = true;
-          if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
-          net.myPlayerId = data.playerId;
-          statusText.textContent = `✅ ${code} odasına bağlandın! Kurucunun maçı başlatması bekleniyor...`;
-          document.getElementById('roomCodeHeader').textContent = code;
-          document.getElementById('btnRoomBadge').classList.remove('hidden');
-          document.getElementById('btnRoomBadge').classList.add('flex');
-          showToast('Odaya bağlandın!', 'success');
-        } else if (data.type === 'LOBBY') {
-          document.getElementById('joinPlayerList').innerHTML = data.players.map(p => {
+        if (data.type === 'ROOM_SYNC') {
+          roomSeen = true;
+          const players = data.players || [];
+          document.getElementById('joinPlayerList').innerHTML = players.map(p => {
             const c = COLORS[p.color] || COLORS.blue;
             return `<div class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center gap-2"><span class="w-2 h-2 rounded-full ${c.dot}"></span><span class="font-bold text-white">${escapeHtml(p.name)}</span></div>`;
           }).join('');
-        } else if (data.type === 'STATE') {
-          if (!net.joinedConfirmed) return;
-          const prevQ = game && game.activeQuestion ? game.activeQuestion.resolved : false;
-          game = data.game;
-          renderAll();
-          if (game.activeQuestion && game.activeQuestion.resolved && !prevQ) {
-            const myAns = game.activeQuestion.answers[net.myPlayerId];
-            if (myAns && !myAns.isCorrect) recordMissedCard(game.activeQuestion.cardId);
-            if (myAns && myAns.isCorrect) SFX.correct();
-            else if (myAns) SFX.wrong();
+
+          const meInRoom = players.find(p => p.clientId === net.clientId);
+          if (meInRoom && !net.joinedConfirmed) {
+            net.joinedConfirmed = true;
+            net.myPlayerId = meInRoom.id;
+            if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
+            statusText.textContent = `✅ ${code} odasına bağlandın! Kurucunun maçı başlatması bekleniyor...`;
+            document.getElementById('roomCodeHeader').textContent = code;
+            document.getElementById('btnRoomBadge').classList.remove('hidden');
+            document.getElementById('btnRoomBadge').classList.add('flex');
+            showToast('Odaya bağlandın!', 'success');
+          } else if (!meInRoom) {
+            statusText.textContent = `⏳ ${code} odası bulundu, katılım onaylanıyor...`;
           }
-        } else if (data.type === 'ERROR' && data.targetClientId === net.clientId) {
+
+          if (meInRoom && data.game) {
+            const prevQ = game && game.activeQuestion ? game.activeQuestion.resolved : false;
+            game = data.game;
+            renderAll();
+            if (game.activeQuestion && game.activeQuestion.resolved && !prevQ) {
+              const myAns = game.activeQuestion.answers[net.myPlayerId];
+              if (myAns && !myAns.isCorrect) recordMissedCard(game.activeQuestion.cardId);
+              if (myAns && myAns.isCorrect) SFX.correct();
+              else if (myAns) SFX.wrong();
+            }
+          }
+        } else if (data.type === 'ERROR') {
           if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
           showToast(data.message, 'error');
           statusText.textContent = '❌ ' + data.message;
@@ -2119,7 +2125,7 @@
       });
 
       client.on('error', () => {
-        statusText.textContent = '❌ Bağlantı hatası. İnternetini kontrol edip tekrar dene.';
+        statusText.textContent = '❌ Sunucu bağlantı hatası. İnternetini kontrol et.';
       });
     }
 
@@ -2272,7 +2278,7 @@
 
       // Solo & Multiplayer buttons
       document.getElementById('btnStartSolo').addEventListener('click', startSoloGame);
-      document.getElementById('btnCreateRoom').addEventListener('click', () => createHostRoom('E'));
+      document.getElementById('btnCreateRoom').addEventListener('click', () => createHostRoom());
       document.getElementById('btnHostStartMatch').addEventListener('click', startHostMatch);
       document.getElementById('btnHostCloseRoom').addEventListener('click', () => {
         cleanupPeer();
