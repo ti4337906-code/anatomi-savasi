@@ -28,6 +28,8 @@
       font-size: clamp(10px, 1.5vw, 15px);
       box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 0 18px rgba(251, 191, 36, 0.85);
       animation: pulseMask 1.4s ease-in-out infinite;
+      min-width: 20px;
+      min-height: 18px;
       pointer-events: none;
       z-index: 10;
     }
@@ -544,6 +546,9 @@
             <button id="btnContinueQuestion" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition">
               Devam Et →
             </button>
+            <div id="qGuestContinueNote" class="hidden text-center text-xs text-slate-400 font-semibold py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+              ⏳ Kurucunun devam etmesi bekleniyor...
+            </div>
           </div>
         </div>
       </div>
@@ -591,7 +596,7 @@
     <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-5 shadow-2xl text-center space-y-4">
       <div class="text-3xl">🏳️</div>
       <h3 class="text-base font-extrabold text-white">Maçtan Ayrılmak İstiyor musun?</h3>
-      <p class="text-xs text-slate-400">Mevcut ele geçirme haritası ve puanlar sıfırlanacak.</p>
+      <p class="text-xs text-slate-400">Mevcut maç ve ilerleme sıfırlanacak.</p>
       <div class="flex gap-2">
         <button id="btnCancelLeave" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">Devam Et</button>
         <button id="btnConfirmLeave" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Lobiye Dön</button>
@@ -664,8 +669,24 @@
     const CARDIO_TERRITORY_DEFS = [{"id": "c1a", "row": 0, "col": 0, "name": "Üst Solunum & Boyun", "stage": 7, "stageShort": "Solunum", "images": ["rohen_p144_0557", "rohen_p144_0558", "rohen_p145_0562", "rohen_p145_0564", "rohen_p146_0566", "rohen_p147_0570", "rohen_p148_0573", "rohen_p148_0575", "rohen_p149_0577", "rohen_p149_0579", "rohen_p158_0609", "rohen_p158_0610", "rohen_p158_0612", "rohen_p159_0615", "rohen_p159_0616", "rohen_p159_0617", "rohen_p160_0622", "rohen_p161_0625", "rohen_p161_0626", "rohen_p161_0627", "rohen_p162_0628", "rohen_p162_0629", "rohen_p162_0630", "rohen_p164_0634", "rohen_p164_0636", "rohen_p165_0637", "rohen_p165_0638", "rohen_p166_0639", "rohen_p166_0640", "rohen_p167_0643", "rohen_p168_0644", "rohen_p172_0650", "rohen_p173_0651", "rohen_p173_0652"]}, {"id": "c1b", "row": 0, "col": 1, "name": "Bronş & Akciğerler", "stage": 7, "stageShort": "Solunum", "images": ["rohen_p244_0807", "rohen_p246_0811", "rohen_p249_0821", "rohen_p249_0822"]}, {"id": "c2a", "row": 0, "col": 2, "name": "Kalp Dış & Boşluk", "stage": 8, "stageShort": "Kalp", "images": ["rohen_p252_0832", "rohen_p252_0833", "rohen_p252_0834", "rohen_p255_0839", "rohen_p255_0840", "rohen_p256_0841", "rohen_p256_0843"]}, {"id": "c2b", "row": 0, "col": 3, "name": "Miyokard & Kapak", "stage": 8, "stageShort": "Kalp", "images": ["rohen_p257_0845", "rohen_p257_0846", "rohen_p258_0849", "rohen_p259_0850", "rohen_p259_0851", "rohen_p259_0852"]}, {"id": "c3a", "row": 1, "col": 0, "name": "Fonksiyon & İleti", "stage": 8, "stageShort": "Kalp", "images": ["rohen_p260_0853", "rohen_p260_0854", "rohen_p260_0855", "rohen_p260_0856", "rohen_p261_0857", "rohen_p261_0858", "rohen_p261_0860"]}, {"id": "c3b", "row": 1, "col": 1, "name": "Koroner Damarlar", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p262_0861", "rohen_p262_0863"]}, {"id": "c4a", "row": 1, "col": 2, "name": "Toraks & Timus", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p264_0867", "rohen_p265_0868", "rohen_p266_0870", "rohen_p266_0871", "rohen_p267_0872"]}, {"id": "c4b", "row": 1, "col": 3, "name": "Perikard & Epikard", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p268_0874", "rohen_p269_0875", "rohen_p270_0876", "rohen_p271_0877", "rohen_p272_0878", "rohen_p273_0879", "rohen_p273_0880", "rohen_p273_0881"]}, {"id": "c5a", "row": 2, "col": 0, "name": "Arka Mediastinum", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p274_0882", "rohen_p275_0883", "rohen_p276_0885", "rohen_p277_0886", "rohen_p278_0887", "rohen_p278_0888", "rohen_p279_0889", "rohen_p279_0890", "rohen_p279_0891", "rohen_p280_0892"]}, {"id": "c5b", "row": 2, "col": 1, "name": "Diyafram & Kesit", "stage": 7, "stageShort": "Solunum", "images": ["rohen_p282_0896", "rohen_p283_0899", "rohen_p283_0900", "rohen_p284_0901", "rohen_p284_0902", "rohen_p285_0903", "rohen_p285_0904", "rohen_p286_0905", "rohen_p287_0907", "rohen_p288_0912", "rohen_p289_0914", "rohen_p289_0915"]}, {"id": "c6a", "row": 2, "col": 2, "name": "Karın Damarları", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p306_0953", "rohen_p306_0954", "rohen_p306_0955", "rohen_p307_0956", "rohen_p307_0957", "rohen_p308_0959", "rohen_p309_0960", "rohen_p309_0961", "rohen_p310_0962", "rohen_p310_0963", "rohen_p310_0964", "rohen_p311_0965", "rohen_p312_0968", "rohen_p315_0974", "rohen_p317_0978", "rohen_p318_0979", "rohen_p318_0980", "rohen_p320_0982", "rohen_p320_0984", "rohen_p322_0988", "rohen_p322_0989"]}, {"id": "c6b", "row": 2, "col": 3, "name": "Ekstremite Damarları", "stage": 8, "stageShort": "Dolaşım", "images": ["rohen_p395_1189", "rohen_p395_1190", "rohen_p396_1193", "rohen_p399_1201", "rohen_p403_1213", "rohen_p404_1215", "rohen_p404_1217", "rohen_p405_1218", "rohen_p465_1447", "rohen_p465_1448", "rohen_p467_1454", "rohen_p468_1455", "rohen_p471_1468", "rohen_p474_1477"]}];
 
     const ALL_MIXED_TERRITORY_DEFS = [
-      ...TERRITORY_DEFS.slice(0, 6).map((t, i) => ({ ...t, row: Math.floor(i / 4), col: i % 4 })),
-      ...CARDIO_TERRITORY_DEFS.slice(0, 6).map((t, i) => ({ ...t, row: Math.floor((i + 6) / 4), col: (i + 6) % 4 }))
+      ...[0, 2, 4, 6, 8, 10].map((idx, i) => ({
+        id: 'm_h' + (i + 1),
+        row: Math.floor(i / 4),
+        col: i % 4,
+        name: TERRITORY_DEFS[idx].name + ' & ' + TERRITORY_DEFS[idx + 1].name.split(' ')[0],
+        stage: TERRITORY_DEFS[idx].stage,
+        stageShort: TERRITORY_DEFS[idx].stageShort,
+        images: [...TERRITORY_DEFS[idx].images, ...TERRITORY_DEFS[idx + 1].images]
+      })),
+      ...[0, 2, 4, 6, 8, 10].map((idx, i) => ({
+        id: 'm_c' + (i + 1),
+        row: Math.floor((i + 6) / 4),
+        col: (i + 6) % 4,
+        name: CARDIO_TERRITORY_DEFS[idx].name.split('&')[0].trim() + ' & ' + CARDIO_TERRITORY_DEFS[idx + 1].name.split('&')[0].trim(),
+        stage: CARDIO_TERRITORY_DEFS[idx].stage,
+        stageShort: CARDIO_TERRITORY_DEFS[idx].stageShort,
+        images: [...CARDIO_TERRITORY_DEFS[idx].images, ...CARDIO_TERRITORY_DEFS[idx + 1].images]
+      }))
     ];
 
     function getTerritoryDefsForDeck(deck) {
@@ -680,7 +701,7 @@
 
     // Pre-index cards per territory across all sets
     const CARDS_BY_TERRITORY = {};
-    [...TERRITORY_DEFS, ...CARDIO_TERRITORY_DEFS].forEach(t => {
+    [...TERRITORY_DEFS, ...CARDIO_TERRITORY_DEFS, ...ALL_MIXED_TERRITORY_DEFS].forEach(t => {
       CARDS_BY_TERRITORY[t.id] = CARDS.filter(c => t.images.includes(c.imageId));
     });
 
@@ -689,6 +710,7 @@
     // =========================================================================
     function normalizeLatin(str) {
       let s = (str || '').toLowerCase().trim()
+        .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/\(.*?\)/g, ' ')
         .replace(/[,;:\-\/]/g, ' ')
@@ -714,6 +736,7 @@
 
     function normalizePlain(str) {
       return (str || '').toLowerCase().trim()
+        .replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
         .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
     }
@@ -860,47 +883,6 @@
         saveJson(STORAGE_MISSED, list.slice(0, 120));
       }
       updateMissedBadges();
-      // Restore saved player profile
-      const savedProf = loadJson(STORAGE_PROFILE, null);
-      if (savedProf) {
-        if (savedProf.name) document.getElementById('inputPlayerName').value = savedProf.name;
-        if (savedProf.color && COLORS[savedProf.color]) {
-          selectedColor = savedProf.color;
-          document.querySelectorAll('.color-btn').forEach(b => {
-            const col = b.getAttribute('data-color');
-            const active = col === selectedColor;
-            const map = {
-              blue: 'border-2 border-blue-400 bg-blue-500/25 text-blue-200',
-              rose: 'border-2 border-rose-400 bg-rose-500/25 text-rose-200',
-              emerald: 'border-2 border-emerald-400 bg-emerald-500/25 text-emerald-200'
-            };
-            b.className = active
-              ? `color-btn py-2.5 rounded-xl text-xs font-bold transition ${map[col]}`
-              : 'color-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 text-xs font-bold transition';
-          });
-        }
-      }
-
-      // Live rename while in lobby or room
-      let nameDebounce = null;
-      document.getElementById('inputPlayerName').addEventListener('input', () => {
-        clearTimeout(nameDebounce);
-        nameDebounce = setTimeout(syncProfileToRoom, 320);
-      });
-
-      try {
-        const params = new URLSearchParams(window.location.search);
-        const odaParam = (params.get('oda') || '').trim().toUpperCase();
-        if (odaParam.length >= 4) {
-          switchLobbyTab('join');
-          document.getElementById('inputJoinCode').value = odaParam;
-          showToast(`Oda kodu (${odaParam}) dolduruldu — adını yazıp bağlan!`, 'info');
-          if (document.getElementById('inputPlayerName').value === 'Dr. Adayı') {
-            document.getElementById('inputPlayerName').focus();
-            document.getElementById('inputPlayerName').select();
-          }
-        }
-      } catch (e) {}
     }
 
     function updateMissedBadges() {
@@ -986,6 +968,7 @@
     let timerInterval = null;
     let botTimeouts = [];
     let autoContinueTimeout = null;
+    let localQuestionStartMs = Date.now();
 
     function clearAllTimers() {
       if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
@@ -1268,12 +1251,7 @@
         }
       }
 
-      if (game.gameMode === 'survival') {
-        iconEl.textContent = '❤️';
-        titleEl.textContent = `Hayatta Kalma — Soru #${game.survivalRound}`;
-        subEl.textContent = 'Yanlış yapan (veya herkes bilirse en yavaş) 1 ❤️ kaybeder. Son kalan Anatomi Biliminin Kralı!';
-        roundBadge.textContent = `Soru #${game.survivalRound}`;
-      } else if (game.phase === 'claim_quiz') {
+      if (game.phase === 'claim_quiz') {
         launchClaimQuestion();
       } else if (game.phase === 'claim_pick') {
         processClaimPickQueue();
@@ -1535,7 +1513,8 @@
 
     function submitAnswer(playerId, answerValue, forcedTimeMs = null) {
       if (net.role === 'guest') {
-        const timeMs = forcedTimeMs !== null ? forcedTimeMs : Math.max(100, Date.now() - (game.activeQuestion ? game.activeQuestion.startTime : Date.now()));
+        const maxDur = (game && game.activeQuestion ? game.activeQuestion.durationSec * 1000 : 20000);
+        const timeMs = forcedTimeMs !== null ? forcedTimeMs : Math.min(maxDur, Math.max(150, Date.now() - localQuestionStartMs));
         publishMqtt('to-host', { type: 'ANSWER', playerId, answerValue, timeMs });
         if (game && game.activeQuestion) {
           game.activeQuestion.answers[playerId] = { raw: answerValue, timeMs, pending: true };
@@ -1899,7 +1878,12 @@
       const actWrap = document.getElementById('phaseActionWrap');
       actWrap.innerHTML = '';
 
-      if (game.phase === 'claim_quiz') {
+      if (game.gameMode === 'survival') {
+        iconEl.textContent = '❤️';
+        titleEl.textContent = `Hayatta Kalma — Soru #${game.survivalRound}`;
+        subEl.textContent = 'Yanlış yapan (veya herkes bilirse en yavaş) 1 ❤️ kaybeder. Son kalan Anatomi Biliminin Kralı!';
+        roundBadge.textContent = `Soru #${game.survivalRound}`;
+      } else if (game.phase === 'claim_quiz') {
         iconEl.textContent = '⚡';
         titleEl.textContent = `Toprak Paylaşımı — Soru ${game.claimRound}`;
         subEl.textContent = 'En hızlı doğru cevabı veren 2 bölge, 2. olan 1 bölge seçer.';
@@ -2033,6 +2017,7 @@
 
       modal.classList.remove('hidden');
       const card = CARDS.find(c => c.id === q.cardId);
+      if (!card) return;
       const imgObj = IMAGES[card.imageId];
       const tDef = getActiveTerritoryDefs().find(d => d.id === q.territoryId);
       const isParticipant = q.participantIds.includes(net.myPlayerId);
@@ -2066,6 +2051,7 @@
       // Setup image & masks only when new question starts
       if (lastRenderedQId !== q.qId) {
         lastRenderedQId = q.qId;
+        localQuestionStartMs = Date.now();
         document.getElementById('qImageTitle').textContent = imgObj ? imgObj.title : '';
         document.getElementById('qStageTag').textContent = tDef ? tDef.stageShort : `Aşama ${card.stage}`;
         document.getElementById('qImageEl').src = imgObj ? imgObj.src : '';
@@ -2144,10 +2130,13 @@
 
         document.getElementById('qOutcomeBanner').textContent = q.outcomeText || '';
         const btnCont = document.getElementById('btnContinueQuestion');
+        const guestNote = document.getElementById('qGuestContinueNote');
         if (net.role === 'guest') {
           btnCont.classList.add('hidden');
+          if (guestNote) guestNote.classList.remove('hidden');
         } else {
           btnCont.classList.remove('hidden');
+          if (guestNote) guestNote.classList.add('hidden');
           btnCont.textContent = q.triggerTieBreaker ? '🔥 Latince Düelloya Geç →' : 'Devam Et →';
         }
       } else if (!isParticipant) {
@@ -2202,10 +2191,10 @@
               <span class="text-2xl">${medals[idx] || '🎖️'}</span>
               <div class="min-w-0">
                 <div class="font-extrabold text-white truncate">${escapeHtml(p.name)} ${p.id === net.myPlayerId ? '<span class="text-[10px] text-amber-300">(Sen)</span>' : ''}</div>
-                <div class="text-xs text-slate-400">İsabet: %${acc} (${p.correctAns}/${p.totalAns}) · Ort. Hız: ${avgSec}s · ${countPlayerTerritories(p.id)} Bölge</div>
+                <div class="text-xs text-slate-400">İsabet: %${acc} (${p.correctAns}/${p.totalAns}) · Ort. Hız: ${avgSec}s${game.gameMode === 'survival' ? '' : ' · ' + countPlayerTerritories(p.id) + ' Bölge'}</div>
               </div>
             </div>
-            <div class="text-lg font-black ${c.text} shrink-0">${p.score}p</div>
+            <div class="text-lg font-black ${c.text} shrink-0">${game.gameMode === 'survival' ? (p.lives > 0 ? p.lives + ' ❤️' : '💀 Elendi') : (p.score + 'p')}</div>
           </div>
         `;
       }).join('');
@@ -2237,10 +2226,14 @@
         clearInterval(net.joinRetryTimer);
         net.joinRetryTimer = null;
       }
-      if (clearRetainedJoin && net.client && net.client.connected && net.topicBase && net.role === 'guest') {
+      if (clearRetainedJoin && net.client && net.client.connected && net.topicBase) {
         try {
-          net.client.publish(`${net.topicBase}/to-host`, JSON.stringify({ type: 'LEAVE', clientId: net.clientId }), { qos: 1 });
-          net.client.publish(`${net.topicBase}/join/${net.clientId}`, '', { qos: 1, retain: true });
+          if (net.role === 'guest') {
+            net.client.publish(`${net.topicBase}/to-host`, JSON.stringify({ type: 'LEAVE', clientId: net.clientId }), { qos: 1 });
+            net.client.publish(`${net.topicBase}/join/${net.clientId}`, '', { qos: 1, retain: true });
+          } else if (net.role === 'host') {
+            net.client.publish(`${net.topicBase}/room`, '', { qos: 1, retain: true });
+          }
         } catch (e) {}
       }
       if (net.client) {
@@ -2587,6 +2580,7 @@
 
           if (meInRoom && data.game) {
             const prevQ = game && game.activeQuestion ? game.activeQuestion.resolved : false;
+            const prevPhase = game ? game.phase : null;
             game = data.game;
             renderAll();
             if (game.activeQuestion && game.activeQuestion.resolved && !prevQ) {
@@ -2594,6 +2588,14 @@
               if (myAns && !myAns.isCorrect) recordMissedCard(game.activeQuestion.cardId);
               if (myAns && myAns.isCorrect) SFX.correct();
               else if (myAns) SFX.wrong();
+            }
+            if (game.phase === 'gameover' && prevPhase !== 'gameover') {
+              SFX.victory();
+              if (typeof confetti === 'function') {
+                confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+              }
+              const me = game.players.find(p => p.id === net.myPlayerId);
+              if (me) recordLeaderboardEntry(me);
             }
           }
         } else if (data.type === 'ERROR') {
@@ -2735,6 +2737,47 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       updateMissedBadges();
+      // Restore saved player profile
+      const savedProf = loadJson(STORAGE_PROFILE, null);
+      if (savedProf) {
+        if (savedProf.name) document.getElementById('inputPlayerName').value = savedProf.name;
+        if (savedProf.color && COLORS[savedProf.color]) {
+          selectedColor = savedProf.color;
+          document.querySelectorAll('.color-btn').forEach(b => {
+            const col = b.getAttribute('data-color');
+            const active = col === selectedColor;
+            const map = {
+              blue: 'border-2 border-blue-400 bg-blue-500/25 text-blue-200',
+              rose: 'border-2 border-rose-400 bg-rose-500/25 text-rose-200',
+              emerald: 'border-2 border-emerald-400 bg-emerald-500/25 text-emerald-200'
+            };
+            b.className = active
+              ? `color-btn py-2.5 rounded-xl text-xs font-bold transition ${map[col]}`
+              : 'color-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 text-xs font-bold transition';
+          });
+        }
+      }
+
+      // Live rename while in lobby or room
+      let nameDebounce = null;
+      document.getElementById('inputPlayerName').addEventListener('input', () => {
+        clearTimeout(nameDebounce);
+        nameDebounce = setTimeout(syncProfileToRoom, 320);
+      });
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const odaParam = (params.get('oda') || '').trim().toUpperCase();
+        if (odaParam.length >= 4) {
+          switchLobbyTab('join');
+          document.getElementById('inputJoinCode').value = odaParam;
+          showToast(`Oda kodu (${odaParam}) dolduruldu — adını yazıp bağlan!`, 'info');
+          if (document.getElementById('inputPlayerName').value === 'Dr. Adayı') {
+            document.getElementById('inputPlayerName').focus();
+            document.getElementById('inputPlayerName').select();
+          }
+        }
+      } catch (e) {}
 
       // Game mode lives/rounds toggle
       const syncModeFields = () => {
@@ -2782,7 +2825,7 @@
       document.getElementById('btnCreateRoom').addEventListener('click', () => createHostRoom());
       document.getElementById('btnHostStartMatch').addEventListener('click', startHostMatch);
       document.getElementById('btnHostCloseRoom').addEventListener('click', () => {
-        cleanupPeer();
+        cleanupPeer(true);
         document.getElementById('hostRoomBox').classList.add('hidden');
         document.getElementById('hostPreCreate').classList.remove('hidden');
       });
@@ -2904,9 +2947,12 @@
       document.getElementById('btnConfirmLeave').addEventListener('click', () => {
         document.getElementById('confirmLeaveModal').classList.add('hidden');
         clearAllTimers();
-        cleanupPeer();
+        cleanupPeer(true);
         game = null;
         document.getElementById('questionModal').classList.add('hidden');
+        document.getElementById('hostRoomBox').classList.add('hidden');
+        document.getElementById('hostPreCreate').classList.remove('hidden');
+        document.getElementById('joinStatusBox').classList.add('hidden');
         showScreen('lobby');
       });
 
@@ -2917,8 +2963,11 @@
       });
       document.getElementById('btnGoLobbyEnd').addEventListener('click', () => {
         clearAllTimers();
-        cleanupPeer();
+        cleanupPeer(true);
         game = null;
+        document.getElementById('hostRoomBox').classList.add('hidden');
+        document.getElementById('hostPreCreate').classList.remove('hidden');
+        document.getElementById('joinStatusBox').classList.add('hidden');
         showScreen('lobby');
       });
     });
