@@ -131,7 +131,7 @@
         <!-- Common Player Profile -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
           <div>
-            <label for="inputPlayerName" class="block text-xs font-semibold text-slate-400 mb-1.5">Oyuncu Adın</label>
+            <label for="inputPlayerName" class="block text-xs font-semibold text-slate-400 mb-1.5">Oyuncu Adın <span class="text-[10px] text-slate-500 font-normal">(odada da değişir)</span></label>
             <input id="inputPlayerName" type="text" maxlength="16" value="Dr. Adayı" placeholder="Örn: Ahmet" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-semibold focus:outline-none focus:border-amber-400" />
           </div>
           <div>
@@ -146,7 +146,15 @@
 
         <!-- PANEL A: SOLO VS BOT -->
         <div id="panelSolo" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="selectQuestionMode" class="block text-xs font-semibold text-slate-400 mb-1.5">Soru Modu</label>
+              <select id="selectQuestionMode" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-amber-500/50 text-sm text-amber-200 font-bold focus:outline-none focus:border-amber-400">
+                <option value="mixed" selected>⚔️ Karma (Yakın Şık + Yazma)</option>
+                <option value="typing">✍️ Tam Yazmalı (Latince)</option>
+                <option value="mcq">🎯 Sadece Yakın Şıklı</option>
+              </select>
+            </div>
             <div>
               <label for="selectPlayerCount" class="block text-xs font-semibold text-slate-400 mb-1.5">Oyuncu Sayısı</label>
               <select id="selectPlayerCount" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-medium focus:outline-none focus:border-amber-400">
@@ -184,7 +192,15 @@
           </div>
 
           <div id="hostPreCreate" class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="hostQuestionMode" class="block text-xs font-semibold text-slate-400 mb-1.5">Soru Modu</label>
+                <select id="hostQuestionMode" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-amber-500/50 text-sm text-amber-200 font-bold">
+                  <option value="mixed" selected>⚔️ Karma</option>
+                  <option value="typing">✍️ Tam Yazmalı</option>
+                  <option value="mcq">🎯 Yakın Şıklı</option>
+                </select>
+              </div>
               <div>
                 <label for="hostRounds" class="block text-xs font-semibold text-slate-400 mb-1.5">Savaş Turu</label>
                 <select id="hostRounds" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-medium">
@@ -213,17 +229,23 @@
                 <div id="hostRoomCodeDisplay" class="text-3xl font-mono font-black tracking-[0.2em] text-white">----</div>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
-                <button id="btnCopyRoomCode" type="button" class="px-3.5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
-                  📋 Kodu Kopyala
+                <button id="btnCopyRoomCode" type="button" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+                  📋 Kod
                 </button>
-                <button id="btnCopyInviteLink" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition">
-                  🔗 Davet Linki
+                <button id="btnCopyInviteLink" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition">
+                  🔗 Link
+                </button>
+                <button id="btnShareWhatsapp" type="button" class="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-xs transition">
+                  📲 WhatsApp
                 </button>
               </div>
             </div>
 
             <div>
-              <div class="text-xs font-bold text-slate-400 mb-2">Odadaki Oyuncular</div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-400">Odadaki Oyuncular</span>
+                <span id="hostReadyBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-emerald-300">1/1 Hazır</span>
+              </div>
               <div id="hostPlayerList" class="space-y-2"></div>
             </div>
 
@@ -247,10 +269,18 @@
           <button id="btnJoinRoom" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white font-black text-base shadow-lg shadow-blue-500/20 transition">
             🔗 Odaya Bağlan
           </button>
-          <div id="joinStatusBox" class="hidden p-4 rounded-xl bg-slate-950 border border-slate-800 text-center space-y-2">
+          <div id="joinStatusBox" class="hidden p-4 rounded-xl bg-slate-950 border border-slate-800 text-center space-y-3">
             <div id="joinStatusText" class="text-sm font-bold text-amber-300">Bağlanılıyor...</div>
-            <div id="joinPlayerList" class="space-y-1.5 text-left pt-2"></div>
-            <button id="btnLeaveRoom" type="button" class="mt-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Ayrıl</button>
+            <div id="joinPlayerList" class="space-y-2 text-left pt-1"></div>
+            <div id="joinActionRow" class="hidden flex flex-col sm:flex-row gap-2 pt-2">
+              <button id="btnGuestReady" type="button" class="flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">
+                ✅ Hazırım!
+              </button>
+              <button id="btnLeaveRoom" type="button" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 text-xs font-bold transition">
+                Odadan Ayrıl
+              </button>
+            </div>
+            <button id="btnCancelJoin" type="button" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">İptal</button>
           </div>
         </div>
       </div>
@@ -424,7 +454,7 @@
           <!-- Mode B: Latin Typing Tie-Breaker -->
           <div id="qTypingWrap" class="hidden space-y-2.5">
             <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
-              <strong>Latince Düello!</strong> Terminologia Anatomica yaz (<code>m.</code>, <code>n.</code>, <code>a.</code>, <code>gl.</code>, <code>lig.</code> kısaltmaları geçerlidir).
+              <strong>Latince Yazmalı Mod!</strong> Terminologia Anatomica yaz (<code>m.</code>, <code>n.</code>, <code>a.</code>, <code>gl.</code>, <code>lig.</code> kısaltmaları geçerlidir).
             </div>
             <div id="qHintBox" class="hidden p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-sky-300"></div>
             <form id="qTypingForm" class="space-y-2">
@@ -728,6 +758,20 @@
     // =========================================================================
     const STORAGE_MISSED = 'anat_bvf_missed_v1';
     const STORAGE_BOARD = 'anat_bvf_leaderboard_v1';
+    const STORAGE_PROFILE = 'anat_bvf_profile_v1';
+
+    function getOrCreateClientId() {
+      try {
+        let cid = sessionStorage.getItem('anat_client_id');
+        if (!cid) {
+          cid = 'u_' + Math.random().toString(36).slice(2, 10);
+          sessionStorage.setItem('anat_client_id', cid);
+        }
+        return cid;
+      } catch (e) {
+        return 'u_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
 
     function loadJson(key, fallback) {
       try {
@@ -747,6 +791,34 @@
         saveJson(STORAGE_MISSED, list.slice(0, 120));
       }
       updateMissedBadges();
+      // Restore saved player profile
+      const savedProf = loadJson(STORAGE_PROFILE, null);
+      if (savedProf) {
+        if (savedProf.name) document.getElementById('inputPlayerName').value = savedProf.name;
+        if (savedProf.color && COLORS[savedProf.color]) {
+          selectedColor = savedProf.color;
+          document.querySelectorAll('.color-btn').forEach(b => {
+            const col = b.getAttribute('data-color');
+            const active = col === selectedColor;
+            const map = {
+              blue: 'border-2 border-blue-400 bg-blue-500/25 text-blue-200',
+              rose: 'border-2 border-rose-400 bg-rose-500/25 text-rose-200',
+              emerald: 'border-2 border-emerald-400 bg-emerald-500/25 text-emerald-200'
+            };
+            b.className = active
+              ? `color-btn py-2.5 rounded-xl text-xs font-bold transition ${map[col]}`
+              : 'color-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 text-xs font-bold transition';
+          });
+        }
+      }
+
+      // Live rename while in lobby or room
+      let nameDebounce = null;
+      document.getElementById('inputPlayerName').addEventListener('input', () => {
+        clearTimeout(nameDebounce);
+        nameDebounce = setTimeout(syncProfileToRoom, 320);
+      });
+
       try {
         const params = new URLSearchParams(window.location.search);
         const odaParam = (params.get('oda') || '').trim().toUpperCase();
@@ -754,6 +826,10 @@
           switchLobbyTab('join');
           document.getElementById('inputJoinCode').value = odaParam;
           showToast(`Oda kodu (${odaParam}) dolduruldu — adını yazıp bağlan!`, 'info');
+          if (document.getElementById('inputPlayerName').value === 'Dr. Adayı') {
+            document.getElementById('inputPlayerName').focus();
+            document.getElementById('inputPlayerName').select();
+          }
         }
       } catch (e) {}
     }
@@ -827,7 +903,8 @@
     let net = {
       role: 'solo', // 'solo' | 'host' | 'guest'
       client: null,
-      clientId: 'u_' + Math.random().toString(36).slice(2, 10),
+      clientId: getOrCreateClientId(),
+      myReady: false,
       roomCode: null,
       topicBase: null,
       myPlayerId: 'p0',
@@ -849,8 +926,95 @@
     }
 
     // =========================================================================
-    // 7. QUESTION GENERATOR
+    // 7. QUESTION GENERATOR (ULTRA-CLOSE ANATOMICAL DISTRACTORS + TYPING MODE)
     // =========================================================================
+    function getAnatCategory(latinStr) {
+      const norm = normalizeLatin(latinStr);
+      const first = norm.split(' ')[0] || '';
+      const map = {
+        musculi: 'musculus', nervi: 'nervus', arteriae: 'arteria', venae: 'vena',
+        glandulae: 'glandula', ligamenta: 'ligamentum', rami: 'ramus', plicae: 'plica',
+        papillae: 'papilla', fibrae: 'stratum', tunica: 'stratum', conchae: 'concha'
+      };
+      return map[first] || first;
+    }
+
+    function pickCloseDistractors(card) {
+      const targetNorm = normalizeLatin(card.latin);
+      const targetCat = getAnatCategory(card.latin);
+      const targetWords = new Set(targetNorm.split(' ').filter(w => w.length >= 4));
+      const tMask = (card.masks && card.masks[0]) ? card.masks[0] : null;
+
+      const scored = [];
+      for (const cand of CARDS) {
+        if (cand.conceptId === card.conceptId) continue;
+        const cNorm = normalizeLatin(cand.latin);
+        if (!cNorm || cNorm === targetNorm) continue;
+
+        let score = 0;
+        const cCat = getAnatCategory(cand.latin);
+
+        // 1. Same anatomical class (e.g. both M., N., A., Gl., Concha, Meatus, Plica...)
+        if (targetCat && cCat === targetCat) score += 55;
+
+        // 2. Shared stem/anatomical root words (e.g. "genioglossus" / "geniohyoideus", "nasalis", "pharyngeus")
+        const cWords = cNorm.split(' ').filter(w => w.length >= 4);
+        for (const w of cWords) {
+          if (targetWords.has(w)) score += 22;
+          else {
+            for (const tw of targetWords) {
+              if (w.slice(0, 5) === tw.slice(0, 5)) score += 16;
+            }
+          }
+        }
+
+        // 3. Lexical similarity (Levenshtein)
+        const maxL = Math.max(targetNorm.length, cNorm.length, 1);
+        const lexSim = Math.max(0, 1 - levenshtein(targetNorm, cNorm) / maxL);
+        score += lexSim * 32;
+
+        // 4. Same cadaver image + physical proximity on image
+        if (cand.imageId === card.imageId) {
+          score += 30;
+          if (tMask && cand.masks && cand.masks[0]) {
+            const dx = (cand.masks[0].x - tMask.x);
+            const dy = (cand.masks[0].y - tMask.y);
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            score += Math.max(0, 22 - dist * 0.45);
+          }
+        } else if (cand.stage === card.stage) {
+          score += 18;
+        }
+
+        // Tiny jitter so closely tied distractors rotate naturally
+        score += Math.random() * 5;
+        scored.push({ cand, cNorm, score });
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      const distractors = [];
+      const usedConcepts = new Set([card.conceptId]);
+      const usedNorms = new Set([targetNorm]);
+      for (const item of scored) {
+        if (distractors.length >= 3) break;
+        if (!usedConcepts.has(item.cand.conceptId) && !usedNorms.has(item.cNorm)) {
+          usedConcepts.add(item.cand.conceptId);
+          usedNorms.add(item.cNorm);
+          distractors.push(item.cand.latin);
+        }
+      }
+      return distractors;
+    }
+
+    function resolveModeForContext(context, isFinalSiege) {
+      const qm = (game && game.questionMode) ? game.questionMode : 'mixed';
+      if (qm === 'typing') return 'typing';
+      if (qm === 'mcq') return 'mcq';
+      // 'mixed' (Classic Bil ve Fethet)
+      if (context === 'tiebreaker' || isFinalSiege) return 'typing';
+      return 'mcq';
+    }
+
     function buildQuestionForTerritory(territoryId, mode) {
       let pool = territoryId && CARDS_BY_TERRITORY[territoryId] && CARDS_BY_TERRITORY[territoryId].length
         ? CARDS_BY_TERRITORY[territoryId]
@@ -863,29 +1027,7 @@
 
       let options = [];
       if (mode === 'mcq') {
-        // Prefer distractors from same image, then same territory, then same stage
-        const sameImage = CARDS.filter(c => c.imageId === card.imageId && c.conceptId !== card.conceptId);
-        const sameStage = CARDS.filter(c => c.stage === card.stage && c.conceptId !== card.conceptId);
-        const distractors = [];
-        const usedConcepts = new Set([card.conceptId]);
-        const usedLatin = new Set([normalizeLatin(card.latin)]);
-
-        const pickFrom = (arr) => {
-          const shuffled = [...arr].sort(() => Math.random() - 0.5);
-          for (const item of shuffled) {
-            if (distractors.length >= 3) break;
-            const norm = normalizeLatin(item.latin);
-            if (!usedConcepts.has(item.conceptId) && !usedLatin.has(norm)) {
-              usedConcepts.add(item.conceptId);
-              usedLatin.add(norm);
-              distractors.push(item.latin);
-            }
-          }
-        };
-        pickFrom(sameImage);
-        pickFrom(sameStage);
-        pickFrom(CARDS);
-
+        const distractors = pickCloseDistractors(card);
         options = [card.latin, ...distractors.slice(0, 3)].sort(() => Math.random() - 0.5);
       }
 
@@ -902,7 +1044,7 @@
     // =========================================================================
     // 8. CORE GAME ENGINE (RUNS ON SOLO OR HOST)
     // =========================================================================
-    function createInitialGame(playersConfig, battleRounds, botDiff) {
+    function createInitialGame(playersConfig, battleRounds, botDiff, questionMode = 'mixed') {
       const territories = {};
       TERRITORY_DEFS.forEach(t => {
         territories[t.id] = {
@@ -947,6 +1089,7 @@
         battleRound: 1,
         maxBattleRounds: battleRounds,
         botDiff: botDiff || 'medium',
+        questionMode: questionMode || 'mixed',
         turnOrder: players.map(p => p.id),
         turnIndex: 0,
         claimPickQueue: [], // [{ playerId, picksLeft }]
@@ -1047,7 +1190,7 @@
     function launchClaimQuestion() {
       const neutrals = getNeutralTerritoryIds();
       const randNeutral = neutrals[Math.floor(Math.random() * neutrals.length)];
-      const q = buildQuestionForTerritory(randNeutral, 'mcq');
+      const q = buildQuestionForTerritory(randNeutral, resolveModeForContext('claim', false));
       const participants = game.players.filter(p => !p.eliminated).map(p => p.id);
 
       game.activeQuestion = {
@@ -1196,7 +1339,7 @@
         game.phase = 'battle_quiz';
         addLog(`⚔️ ${attacker.name}, ${defender.name}'in ${def.name} ${terr.isCapital ? 'Kalesine' : 'bölgesine'} saldırdı!`);
 
-        const qMode = (terr.isCapital && terr.hp === 1) ? 'typing' : 'mcq';
+        const qMode = resolveModeForContext(terr.isCapital ? 'siege' : 'battle', terr.isCapital && terr.hp === 1);
         const q = buildQuestionForTerritory(territoryId, qMode);
         game.activeQuestion = {
           ...q,
@@ -1354,8 +1497,13 @@
 
       if (q.context === 'claim') {
         const correctOnes = q.participantIds
-          .filter(pid => q.answers[pid].isCorrect)
-          .sort((a, b) => q.answers[a].timeMs - q.answers[b].timeMs);
+          .filter(pid => q.mode === 'typing' ? (q.answers[pid].isCorrect || q.answers[pid].similarity >= 0.72) : q.answers[pid].isCorrect)
+          .sort((a, b) => {
+            if (q.mode === 'typing' && Math.abs(q.answers[b].similarity - q.answers[a].similarity) > 0.02) {
+              return q.answers[b].similarity - q.answers[a].similarity;
+            }
+            return q.answers[a].timeMs - q.answers[b].timeMs;
+          });
 
         game.claimPickQueue = [];
         if (correctOnes.length === 0) {
@@ -1387,7 +1535,9 @@
         if (q.mode === 'mcq') {
           if (attAns.isCorrect && !defAns.isCorrect) winner = 'attacker';
           else if (!attAns.isCorrect && defAns.isCorrect) winner = 'defender';
-          else if (attAns.isCorrect && defAns.isCorrect) winner = 'tie';
+          else if (attAns.isCorrect && defAns.isCorrect) {
+            winner = (game.questionMode === 'mcq') ? (attAns.timeMs <= defAns.timeMs ? 'attacker' : 'defender') : 'tie';
+          }
           else winner = 'none';
         } else {
           // Typing tie-breaker or final siege: compare similarity then speed
@@ -1880,7 +2030,7 @@
     }
 
     // =========================================================================
-    // 10. MQTT OVER WSS MULTIPLAYER (HIVEMQ + RETAINED STATE — MOBILE-PROOF)
+    // 10. MQTT OVER WSS MULTIPLAYER (HIVEMQ + RETAINED STATE + READY & RENAME)
     // =========================================================================
     const HIVEMQ_WSS = 'wss://broker.hivemq.com:8884/mqtt';
 
@@ -1891,39 +2041,139 @@
       return out;
     }
 
-    function cleanupPeer() {
+    function getInviteLink() {
+      if (!net.roomCode) return '';
+      const base = window.location.origin && window.location.origin !== 'null'
+        ? (window.location.origin + window.location.pathname)
+        : '';
+      return base ? `${base}?oda=${net.roomCode}` : net.roomCode;
+    }
+
+    function cleanupPeer(clearRetainedJoin = false) {
       if (net.joinRetryTimer) {
         clearInterval(net.joinRetryTimer);
         net.joinRetryTimer = null;
       }
+      if (clearRetainedJoin && net.client && net.client.connected && net.topicBase && net.role === 'guest') {
+        try {
+          net.client.publish(`${net.topicBase}/to-host`, JSON.stringify({ type: 'LEAVE', clientId: net.clientId }), { qos: 1 });
+          net.client.publish(`${net.topicBase}/join/${net.clientId}`, '', { qos: 1, retain: true });
+        } catch (e) {}
+      }
       if (net.client) {
-        try { net.client.end(true); } catch (e) {}
+        const c = net.client;
         net.client = null;
+        setTimeout(() => { try { c.end(true); } catch (e) {} }, clearRetainedJoin ? 150 : 0);
       }
       net.roomCode = null;
       net.topicBase = null;
       net.lobbyPlayers = [];
       net.joinedConfirmed = false;
+      net.myReady = false;
       net.role = 'solo';
       document.getElementById('btnRoomBadge').classList.add('hidden');
       document.getElementById('btnRoomBadge').classList.remove('flex');
     }
 
-    function renderHostLobbyList() {
-      const listEl = document.getElementById('hostPlayerList');
-      listEl.innerHTML = net.lobbyPlayers.map((p, idx) => {
+    function updateGuestReadyButton() {
+      const btn = document.getElementById('btnGuestReady');
+      if (!btn) return;
+      if (net.myReady) {
+        btn.textContent = '✅ Hazırsın (İptal Et)';
+        btn.className = 'flex-1 py-3 px-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 font-black text-sm transition';
+      } else {
+        btn.textContent = '✅ Hazırım!';
+        btn.className = 'flex-1 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition';
+      }
+    }
+
+    function syncProfileToRoom() {
+      const name = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim() || 'Oyuncu';
+      saveJson(STORAGE_PROFILE, { name, color: selectedColor });
+
+      if (game) return;
+      if (net.role === 'host' && net.lobbyPlayers.length > 0) {
+        net.lobbyPlayers[0].name = name;
+        net.lobbyPlayers[0].color = selectedColor;
+        renderHostLobbyList();
+      } else if (net.role === 'guest' && net.joinedConfirmed) {
+        publishMqtt('to-host', { type: 'UPDATE_PROFILE', clientId: net.clientId, name, color: selectedColor }, false);
+        publishMqtt('join/' + net.clientId, { type: 'JOIN', clientId: net.clientId, name, color: selectedColor, ready: net.myReady }, true);
+      }
+    }
+
+    function renderLobbyPlayerRows(players, isHostView) {
+      return players.map((p, idx) => {
         const c = COLORS[p.color] || COLORS.blue;
+        const isHost = idx === 0;
+        const isMe = p.clientId === net.clientId;
+        const statusBadge = isHost
+          ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">👑 KURUCU</span>'
+          : (p.ready
+            ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">✅ HAZIR</span>'
+            : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 font-bold">⏳ BEKLİYOR</span>');
+        const kickBtn = (isHostView && !isHost)
+          ? `<button type="button" data-kick-cid="${escapeHtml(p.clientId)}" class="ml-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/30 text-slate-400 hover:text-rose-200 text-[10px] font-bold transition" title="Oyuncuyu çıkar">✕</button>`
+          : '';
         return `
-          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span>
-              <span class="font-bold text-white">${escapeHtml(p.name)}</span>
-              ${idx === 0 ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">ODA KURUCU</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">BAĞLI</span>'}
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-950 border ${p.ready || isHost ? 'border-emerald-500/30' : 'border-slate-800'} text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full ${c.dot} shrink-0"></span>
+              <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+              ${isMe ? '<span class="text-[10px] text-amber-300 font-bold shrink-0">(Sen)</span>' : ''}
             </div>
-            <span class="text-slate-400 font-semibold">${c.name}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${statusBadge}
+              ${kickBtn}
+            </div>
           </div>
         `;
       }).join('');
+    }
+
+    function renderHostLobbyList() {
+      const listEl = document.getElementById('hostPlayerList');
+      listEl.innerHTML = renderLobbyPlayerRows(net.lobbyPlayers, true);
+
+      // Attach kick handlers
+      listEl.querySelectorAll('button[data-kick-cid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = btn.getAttribute('data-kick-cid');
+          const target = net.lobbyPlayers.find(x => x.clientId === cid);
+          net.lobbyPlayers = net.lobbyPlayers.filter(x => x.clientId !== cid);
+          if (net.client && net.client.connected && net.topicBase) {
+            net.client.publish(`${net.topicBase}/join/${cid}`, '', { qos: 1, retain: true });
+            publishMqtt('err/' + cid, { type: 'ERROR', message: 'Oda kurucusu seni odadan çıkardı.' }, false);
+          }
+          if (target) showToast(`${target.name} odadan çıkarıldı.`, 'info');
+          renderHostLobbyList();
+        });
+      });
+
+      const readyCount = net.lobbyPlayers.filter((p, idx) => idx === 0 || p.ready).length;
+      const totalCount = net.lobbyPlayers.length;
+      const badge = document.getElementById('hostReadyBadge');
+      if (badge) {
+        badge.textContent = `${readyCount}/${totalCount} Hazır`;
+        badge.className = readyCount === totalCount
+          ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300'
+          : 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
+      }
+
+      const startBtn = document.getElementById('btnHostStartMatch');
+      if (startBtn) {
+        if (totalCount > 1 && readyCount === totalCount) {
+          startBtn.textContent = '⚔️ Herkes Hazır — Maçı Başlat!';
+          startBtn.className = 'flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition';
+        } else if (totalCount > 1) {
+          startBtn.textContent = `⚔️ Maçı Başlat (${readyCount}/${totalCount} Hazır)`;
+          startBtn.className = 'flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition';
+        } else {
+          startBtn.textContent = '⚔️ Maçı Başlat (Boş Yerlere Bot)';
+          startBtn.className = 'flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition';
+        }
+      }
+
       publishMqtt('room', {
         type: 'ROOM_SYNC',
         roomCode: net.roomCode,
@@ -1937,16 +2187,16 @@
         showToast('Bağlantı kütüphanesi yüklenemedi. İnternetini kontrol et.', 'error');
         return;
       }
-      cleanupPeer();
+      cleanupPeer(false);
       const code = generateRoomCode();
-      const myName = (document.getElementById('inputPlayerName').value || 'Kurucu').trim();
+      const myName = (document.getElementById('inputPlayerName').value || 'Kurucu').trim() || 'Kurucu';
       const maxP = Number(document.getElementById('hostMaxPlayers').value) || 3;
 
       net.role = 'host';
       net.roomCode = code;
       net.topicBase = 'anatomi-savasi-pvp/v3/' + code;
       net.myPlayerId = 'p0';
-      net.lobbyPlayers = [{ id: 'p0', clientId: net.clientId, name: myName, color: selectedColor }];
+      net.lobbyPlayers = [{ id: 'p0', clientId: net.clientId, name: myName, color: selectedColor, ready: true }];
 
       showToast('Canlı oda kuruluyor...', 'info');
 
@@ -1985,6 +2235,9 @@
         if (data.type === 'JOIN') {
           const existing = net.lobbyPlayers.find(p => p.clientId === data.clientId);
           if (existing) {
+            if (data.name) existing.name = data.name;
+            if (data.color) existing.color = data.color;
+            if (typeof data.ready === 'boolean') existing.ready = data.ready;
             renderHostLobbyList();
             return;
           }
@@ -1997,9 +2250,34 @@
             ? data.color
             : (['blue', 'rose', 'emerald'].find(c => !usedColors.includes(c)) || 'rose');
           const pid = 'p' + net.lobbyPlayers.length;
-          net.lobbyPlayers.push({ id: pid, clientId: data.clientId, name: data.name || 'Misafir', color: assignedColor });
+          net.lobbyPlayers.push({ id: pid, clientId: data.clientId, name: data.name || 'Misafir', color: assignedColor, ready: !!data.ready });
           renderHostLobbyList();
+          SFX.correct();
           showToast(`${data.name || 'Bir oyuncu'} odaya katıldı!`, 'success');
+        } else if (data.type === 'UPDATE_PROFILE') {
+          const target = net.lobbyPlayers.find(p => p.clientId === data.clientId);
+          if (target && !game) {
+            if (data.name) target.name = data.name;
+            if (data.color) target.color = data.color;
+            renderHostLobbyList();
+          }
+        } else if (data.type === 'SET_READY') {
+          const target = net.lobbyPlayers.find(p => p.clientId === data.clientId);
+          if (target && !game) {
+            target.ready = !!data.ready;
+            renderHostLobbyList();
+            if (target.ready) {
+              SFX.click();
+              showToast(`${target.name} hazır!`, 'success');
+            }
+          }
+        } else if (data.type === 'LEAVE') {
+          const left = net.lobbyPlayers.find(p => p.clientId === data.clientId);
+          if (left && !game) {
+            net.lobbyPlayers = net.lobbyPlayers.filter(p => p.clientId !== data.clientId);
+            renderHostLobbyList();
+            showToast(`${left.name} odadan ayrıldı.`, 'warn');
+          }
         } else if (data.type === 'PICK') {
           handleTerritoryClick(data.playerId, data.territoryId);
         } else if (data.type === 'ANSWER') {
@@ -2022,17 +2300,20 @@
         showToast('Lütfen 4 haneli oda kodunu gir.', 'warn');
         return;
       }
-      cleanupPeer();
-      const myName = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim();
+      cleanupPeer(false);
+      const myName = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim() || 'Oyuncu';
 
       net.role = 'guest';
       net.roomCode = code;
       net.topicBase = 'anatomi-savasi-pvp/v3/' + code;
       net.joinedConfirmed = false;
+      net.myReady = false;
 
       const statusBox = document.getElementById('joinStatusBox');
       const statusText = document.getElementById('joinStatusText');
       statusBox.classList.remove('hidden');
+      document.getElementById('joinActionRow').classList.add('hidden');
+      document.getElementById('btnCancelJoin').classList.remove('hidden');
       document.getElementById('joinPlayerList').innerHTML = '';
       statusText.textContent = `${code} odasına bağlanılıyor...`;
 
@@ -2051,12 +2332,12 @@
             statusText.textContent = '❌ Oda kanalına bağlanılamadı.';
             return;
           }
-          // Publish RETAINED join request so even if Host is in WhatsApp, Host gets it on return
           publishMqtt('join/' + net.clientId, {
             type: 'JOIN',
             clientId: net.clientId,
             name: myName,
-            color: selectedColor
+            color: selectedColor,
+            ready: false
           }, true);
 
           let ticks = 0;
@@ -2087,21 +2368,36 @@
         if (data.type === 'ROOM_SYNC') {
           roomSeen = true;
           const players = data.players || [];
-          document.getElementById('joinPlayerList').innerHTML = players.map(p => {
-            const c = COLORS[p.color] || COLORS.blue;
-            return `<div class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center gap-2"><span class="w-2 h-2 rounded-full ${c.dot}"></span><span class="font-bold text-white">${escapeHtml(p.name)}</span></div>`;
-          }).join('');
+          document.getElementById('joinPlayerList').innerHTML = renderLobbyPlayerRows(players, false);
 
           const meInRoom = players.find(p => p.clientId === net.clientId);
           if (meInRoom && !net.joinedConfirmed) {
             net.joinedConfirmed = true;
             net.myPlayerId = meInRoom.id;
+            net.myReady = !!meInRoom.ready;
             if (net.joinRetryTimer) { clearInterval(net.joinRetryTimer); net.joinRetryTimer = null; }
-            statusText.textContent = `✅ ${code} odasına bağlandın! Kurucunun maçı başlatması bekleniyor...`;
+            statusText.textContent = `✅ ${code} odasındasın! Hazır olunca aşağıdaki butona bas.`;
+            document.getElementById('joinActionRow').classList.remove('hidden');
+            document.getElementById('btnCancelJoin').classList.add('hidden');
+            updateGuestReadyButton();
             document.getElementById('roomCodeHeader').textContent = code;
             document.getElementById('btnRoomBadge').classList.remove('hidden');
             document.getElementById('btnRoomBadge').classList.add('flex');
+            SFX.correct();
             showToast('Odaya bağlandın!', 'success');
+          } else if (meInRoom && net.joinedConfirmed) {
+            net.myReady = !!meInRoom.ready;
+            updateGuestReadyButton();
+            statusText.textContent = net.myReady
+              ? `✅ Hazırsın! Kurucunun maçı başlatması bekleniyor...`
+              : `✅ ${code} odasındasın! Hazır olunca aşağıdaki butona bas.`;
+          } else if (!meInRoom && net.joinedConfirmed) {
+            // Removed by host
+            cleanupPeer(false);
+            statusText.textContent = '❌ Odadan çıkarıldın.';
+            document.getElementById('joinActionRow').classList.add('hidden');
+            document.getElementById('btnCancelJoin').classList.remove('hidden');
+            return;
           } else if (!meInRoom) {
             statusText.textContent = `⏳ ${code} odası bulundu, katılım onaylanıyor...`;
           }
@@ -2207,6 +2503,7 @@
       const count = Number(document.getElementById('selectPlayerCount').value) || 3;
       const botDiff = document.getElementById('selectBotDiff').value || 'medium';
       const rounds = Number(document.getElementById('selectRounds').value) || 4;
+      const qMode = document.getElementById('selectQuestionMode').value || 'mixed';
 
       const remainingColors = ['blue', 'rose', 'emerald'].filter(c => c !== selectedColor);
       const players = [{ id: 'p0', name: myName, color: selectedColor, isBot: false }];
@@ -2215,7 +2512,7 @@
         players.push({ id: 'p' + i, name: shuffledBots[i - 1], color: remainingColors[i - 1], isBot: true });
       }
 
-      game = createInitialGame(players, rounds, botDiff);
+      game = createInitialGame(players, rounds, botDiff, qMode);
       SFX.conquer();
       renderAll();
       setTimeout(() => startNextStep(), 700);
@@ -2225,6 +2522,7 @@
       if (net.role !== 'host') return;
       const maxP = Number(document.getElementById('hostMaxPlayers').value) || 3;
       const rounds = Number(document.getElementById('hostRounds').value) || 4;
+      const qMode = document.getElementById('hostQuestionMode').value || 'mixed';
       const usedColors = net.lobbyPlayers.map(p => p.color);
       const freeColors = ['blue', 'rose', 'emerald'].filter(c => !usedColors.includes(c));
       const players = net.lobbyPlayers.map(p => ({ ...p, isBot: false }));
@@ -2240,7 +2538,7 @@
         });
       }
 
-      game = createInitialGame(players, rounds, 'medium');
+      game = createInitialGame(players, rounds, 'medium', qMode);
       SFX.conquer();
       broadcastState();
       setTimeout(() => startNextStep(), 800);
@@ -2273,6 +2571,7 @@
               b.className = 'color-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 text-xs font-bold transition';
             }
           });
+          syncProfileToRoom();
         });
       });
 
@@ -2289,20 +2588,38 @@
         if (net.roomCode) copyText(net.roomCode);
       });
       document.getElementById('btnCopyInviteLink').addEventListener('click', () => {
-        if (net.roomCode) {
-          const base = window.location.origin && window.location.origin !== 'null'
-            ? (window.location.origin + window.location.pathname)
-            : '';
-          const invite = base ? `${base}?oda=${net.roomCode}` : net.roomCode;
-          copyText(invite);
-        }
+        const link = getInviteLink();
+        if (link) copyText(link);
+      });
+      document.getElementById('btnShareWhatsapp').addEventListener('click', () => {
+        if (!net.roomCode) return;
+        const link = getInviteLink();
+        const msg = `Anatomi Savaşı odasına gel! ⚔️\nOda Kodu: ${net.roomCode}\n${link}`;
+        window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       });
       document.getElementById('btnRoomBadge').addEventListener('click', () => {
         if (net.roomCode) copyText(net.roomCode);
       });
       document.getElementById('btnJoinRoom').addEventListener('click', joinLiveRoom);
+      document.getElementById('inputJoinCode').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); joinLiveRoom(); }
+      });
+      document.getElementById('btnGuestReady').addEventListener('click', () => {
+        if (net.role !== 'guest' || !net.joinedConfirmed) return;
+        SFX.click();
+        net.myReady = !net.myReady;
+        updateGuestReadyButton();
+        publishMqtt('to-host', { type: 'SET_READY', clientId: net.clientId, ready: net.myReady }, false);
+        const myName = (document.getElementById('inputPlayerName').value || 'Oyuncu').trim() || 'Oyuncu';
+        publishMqtt('join/' + net.clientId, { type: 'JOIN', clientId: net.clientId, name: myName, color: selectedColor, ready: net.myReady }, true);
+      });
       document.getElementById('btnLeaveRoom').addEventListener('click', () => {
-        cleanupPeer();
+        cleanupPeer(true);
+        document.getElementById('joinStatusBox').classList.add('hidden');
+        showToast('Odadan ayrıldın.', 'info');
+      });
+      document.getElementById('btnCancelJoin').addEventListener('click', () => {
+        cleanupPeer(true);
         document.getElementById('joinStatusBox').classList.add('hidden');
       });
 
